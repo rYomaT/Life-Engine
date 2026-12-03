@@ -145,3 +145,13 @@ test("audit log append is durable and append-only", async (t) => {
   assert.equal((await readdir(f.directory)).includes("events.jsonl"), true);
   assert.equal((await f.store.validateAuditConsistency()).consistent, true);
 });
+
+test("audit consistency fails closed on orphan events", async (t) => {
+  const f = await fixture(); t.after(f.cleanup);
+  await f.store.createPendingRequest(pending());
+  await f.store.appendAuditEvent({
+    request_id: "req-8-1796299200-deadbeef", from_state: null, to_state: "PENDING",
+    at: now, actor: "Worker", reason: "Injected orphan event for recovery test.",
+  });
+  await assert.rejects(() => f.store.validateAuditConsistency(), /missing request/);
+});
