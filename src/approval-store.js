@@ -331,6 +331,12 @@ export class ApprovalStore {
 
   async validateAuditConsistency() {
     const [records, events] = await Promise.all([this.listRequests(), this.readAuditEvents()]);
+    const recordIds = new Set(records.map((record) => record.request_id));
+    for (const event of events) {
+      if (!recordIds.has(event.request_id)) {
+        throw new StoreError(`Audit event references missing request ${event.request_id}.`, "AUDIT_STATE_MISMATCH");
+      }
+    }
     for (const record of records) {
       const history = events.filter((event) => event.request_id === record.request_id);
       if (history.length === 0) throw new StoreError(`Missing audit history for ${record.request_id}.`, "AUDIT_STATE_MISMATCH");
