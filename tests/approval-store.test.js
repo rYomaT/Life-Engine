@@ -9,7 +9,7 @@ import {
 } from "../src/approval-store.js";
 
 const now = "2026-12-03T12:00:00Z";
-const requestId = "req-6-1796385600-a1b2c3d4";
+const requestId = "req-6-1796299200-a1b2c3d4";
 const payload = `<!-- dora-report ${requestId} -->\n\nApproved test comment.`;
 const digest = createHash("sha256").update(payload, "utf8").digest("hex");
 const approval = {
@@ -61,7 +61,7 @@ test("creates a durable request and matching append-only audit chain", async (t)
 
 test("ignores orphan .tmp files and fails closed on corrupt .json", async (t) => {
   const f = await fixture(); t.after(f.cleanup);
-  await writeFile(path.join(f.directory, "req-9-1796385600-deadbeef.json.tmp"), "{");
+  await writeFile(path.join(f.directory, "req-9-1796299200-deadbeef.json.tmp"), "{");
   assert.deepEqual(await f.store.listRequests(), []);
   await writeFile(path.join(f.directory, requestId + ".json"), "{");
   await assert.rejects(() => f.store.readRequest(requestId), CorruptRecordError);
