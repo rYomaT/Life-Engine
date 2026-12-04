@@ -1,0 +1,1 @@
+{"description":"Life Engine — Step 1 Foundation: domain / application / adapter boundaries, interfaces, and contracts for the approval workflow.","engines":{"node":">=20"},"name":"life-engine-foundation","private":true,"scripts":{"test":"node --test"},"type":"module","version":"0.1.0"}
