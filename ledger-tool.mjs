@@ -395,3 +395,111 @@ export function ingestPayloadText(text) {
   for (const t of tokens) validateNumberToken(t);
   return JSON.parse(text);
 }
+
+// --- Correction round 2 (Gress review c7c7405f) ---
+// JSON-aware number token scanner: skips strings/keys, validates real numbers.
+export function ingestPayloadText2(text) {
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i];
+    if (c === '"') { // skip string incl escapes
+      i++;
+      while (i < text.length && text[i] !== '"') { if (text[i] === '\\') i++; i++; }
+      i++;
+    } else if (c === '-' || (c >= '0' && c <= '9')) {
+      const m = /^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?/.exec(text.slice(i));
+      if (!m) throw new Error('invalid JSON number token');
+      validateNumberToken(m[0]);
+      i += m[0].length;
+    } else i++;
+  }
+  return JSON.parse(text);
+}
+// Target binding + locked append/reconcile + recoverLedger integration
+export function appendWithIntentLocked(dir, args) {
+  return withLedgerLock(dir, () => appendWithIntent(args));
+}
+export function reconcileIntentsLocked(dir, payloads = {}) {
+  return withLedgerLock(dir, () => {
+    const ledger = path.join(dir, 'ledger.jsonl');
+    const journal = path.join(dir, 'recovery-journal.jsonl');
+    // target binding check before any mutation
+    for (const [anchor, name] of [[journal, 'ledger'], [ledger, 'journal']]) {
+      for (const intent of scanIntents(anchor)) {
+        if (intent.target_file !== name)
+          throw new Error(`NON-OPERATIONAL: intent target_file mismatch (${intent.target_file} != ${name})`);
+      }
+    }
+    return reconcileIntents(dir, payloads);
+  });
+}
+export function recoverLedgerFull(dir, payloads = {}) {
+  return withLedgerLock(dir, () => {
+    const ledger = path.join(dir, 'ledger.jsonl');
+    const journal = path.join(dir, 'recovery-journal.jsonl');
+    const j = scanFile(journal), l = scanFile(ledger);
+    if (j.tail === 'torn' && l.tail === 'torn')
+      throw new Error('NON-OPERATIONAL: simultaneous journal+ledger damage');
+    for (const [anchor, name] of [[journal, 'ledger'], [ledger, 'journal']]) {
+      for (const intent of scanIntents(anchor)) {
+        if (intent.target_file !== name)
+          throw new Error('NON-OPERATIONAL: intent target_file mismatch');
+      }
+    }
+    const reconciled = reconcileIntents(dir, payloads);
+    return { journalTail: j.tail, ledgerTail: l.tail, reconciled,
+             quarantined: { journal: j.quarantined.length, ledger: l.quarantined.length } };
+  });
+}
+
+// --- Correction round 3 (Gress BLOCKED review c7c7405f) ---
+export function assertTerminated(file) {
+  if (!fs.existsSync(file)) return;
+  const buf = fs.readFileSync(file);
+  if (buf.length && buf[buf.length - 1] !== 0x0a)
+    throw new Error('NON-OPERATIONAL: valid-unterminated tail; append rejected');
+}
+export function appendRecordGuarded(file, record) {
+  assertTerminated(file);
+  return appendRecord(file, record);
+}
+export function consumeIntentStrict(anchorFile, targetFilePath, intent) {
+  validateAppendIntent(intent);
+  const persisted = scanIntents(anchorFile).find(r => r.append_intent_id === intent.append_intent_id);
+  if (!persisted) throw new Error('NON-OPERATIONAL: intent not persisted in anchor');
+  if (canonicalize(persisted) !== canonicalize(intent))
+    throw new Error('NON-OPERATIONAL: persisted intent identity mismatch');
+  return consumeIntentVerified(anchorFile, targetFilePath, intent);
+}
+export function repairTornTailGuarded() {
+  throw new Error('NON-OPERATIONAL: torn-tail repair association unresolved (qid/intent binding)');
+}
+export function validateTypedRefs(corrections, resolutions) {
+  const allow = new Set(['correction', 'resolution']);
+  const resIds = new Set();
+  for (const r of resolutions) {
+    if (resIds.has(r.resolution_id)) throw new Error('BLOCKED: duplicate resolution_id');
+    resIds.add(r.resolution_id);
+    if (r.selected && typeof r.selected === 'object' && 'kind' in r.selected) {
+      if (!allow.has(r.selected.kind)) throw new Error('BLOCKED: unknown typed-ref kind');
+      if (!r.selected.id) throw new Error('BLOCKED: malformed selected ref');
+    } else if (r.selected && !('literal_value' in r) && !('value' in r.selected ?? {})) {
+      throw new Error('BLOCKED: malformed selected-ref shape');
+    }
+  }
+  for (const c of corrections) {
+    if (c.supersedes && !allow.has(c.supersedes.kind))
+      throw new Error('BLOCKED: unknown typed-ref kind');
+  }
+  // resolution cycle
+  const byId = new Map(resolutions.map(r => [r.resolution_id, r]));
+  for (const r of resolutions) {
+    const seen = new Set(); let cur = r;
+    while (cur?.supersedes_resolution) {
+      if (seen.has(cur.resolution_id)) throw new Error('BLOCKED: resolution cycle');
+      seen.add(cur.resolution_id);
+      cur = byId.get(cur.supersedes_resolution.id);
+    }
+  }
+  return true;
+}

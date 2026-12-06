@@ -142,7 +142,7 @@ ok('intent validation recomputes id', () => {
 });
 ok('consumption closure + zero extra appends', () => {
   const payload = Buffer.from('{"x":1}\n');
-  const intent = makeAppendIntent('ledger', 0, payload);
+  const intent = makeAppendIntent('ledger', 777777, payload);
   const before = fs.statSync(L3).size;
   assert.equal(consumeIntent(J3, intent).alreadyConsumed, false);
   assert.equal(consumeIntent(J3, intent).alreadyConsumed, true);
@@ -203,3 +203,61 @@ ok('ingestion validates number tokens', () => {
   assert.throws(() => ingestPayloadText('{"n":9007199254740992}'));
 });
 console.log(`CORRECTION ALL ${pass} TESTS PASS (cumulative)`);
+import { ingestPayloadText2, appendWithIntentLocked, reconcileIntentsLocked, recoverLedgerFull } from '../ledger-tool.mjs';
+const dir4 = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test4-'));
+const L4 = path.join(dir4,'ledger.jsonl'), J4 = path.join(dir4,'recovery-journal.jsonl');
+ok('json-aware numeric scanning', () => {
+  assert.deepEqual(ingestPayloadText2('{"id":"9007199254740992","k123":1.5e3}'), {id:'9007199254740992',k123:1500});
+  assert.deepEqual(ingestPayloadText2('{"s":"a\\"12345678901234567890"}'), {s:'a"12345678901234567890'});
+  assert.throws(() => ingestPayloadText2('{"n":9007199254740992}'));
+  assert.throws(() => ingestPayloadText2('{"n":1e21}'));
+});
+ok('recoverLedgerFull reconciles pending intent', () => {
+  const payload = Buffer.from('{"a":1}\n');
+  appendWithIntentLocked(dir4, {anchorFile:J4,targetFile:L4,targetName:'ledger',payload});
+  const size = fs.statSync(L4).size;
+  const r = recoverLedgerFull(dir4);
+  assert.ok(r.reconciled.some(x => x.action === 'closed-verified'));
+  assert.equal(fs.statSync(L4).size, size);
+});
+ok('wrong target_file fails closed', () => {
+  const payload = Buffer.from('{"b":2}\n');
+  const intent = makeAppendIntent('journal', 0, payload); // declared journal, placed in journal anchor for ledger
+  appendRecord(J4, intent);
+  assert.throws(() => recoverLedgerFull(dir4), /target_file mismatch/);
+});
+ok('lock contention append vs recovery', () => {
+  const release = acquireLock(dir4);
+  assert.throws(() => appendWithIntentLocked(dir4, {anchorFile:J4,targetFile:L4,targetName:'ledger',payload:Buffer.from('{"c":3}\n')}), /lock|held/i);
+  assert.throws(() => reconcileIntentsLocked(dir4), /lock|held/i);
+  release();
+});
+console.log(`CORRECTION2 ALL ${pass} TESTS PASS (cumulative)`);
+import { assertTerminated, appendRecordGuarded, consumeIntentStrict, repairTornTailGuarded, validateTypedRefs } from '../ledger-tool.mjs';
+ok('unterminated tail rejected byte-unchanged', () => {
+  const f = path.join(dir4, 'unterminated.jsonl');
+  fs.writeFileSync(f, '{"a":1}'); // no LF
+  const before = fs.readFileSync(f);
+  assert.throws(() => appendRecordGuarded(f, {b:2}), /unterminated/);
+  assert.deepEqual(fs.readFileSync(f), before);
+});
+ok('fabricated intent consumption rejected', () => {
+  const payload = Buffer.from('{"a":1}\n');
+  const fake = makeAppendIntent('ledger', 777777, payload);
+  assert.throws(() => consumeIntentStrict(J4, L4, fake), /not persisted|mismatch|NON-OPERATIONAL/);
+});
+ok('torn-tail repair NON-OPERATIONAL no byte change', () => {
+  const beforeL = fs.readFileSync(L4), beforeJ = fs.readFileSync(J4);
+  assert.throws(() => repairTornTailGuarded(), /NON-OPERATIONAL/);
+  assert.deepEqual(fs.readFileSync(L4), beforeL);
+  assert.deepEqual(fs.readFileSync(J4), beforeJ);
+});
+ok('typed-ref allowlist + dup resolution + cycle', () => {
+  assert.throws(() => validateTypedRefs([{correction_id:'c1',supersedes:{kind:'bogus',id:'x'}}], []), /BLOCKED/);
+  assert.throws(() => validateTypedRefs([], [{resolution_id:'r1'},{resolution_id:'r1'}]), /duplicate/);
+  assert.throws(() => validateTypedRefs([], [
+    {resolution_id:'r1',supersedes_resolution:{kind:'resolution',id:'r2'}},
+    {resolution_id:'r2',supersedes_resolution:{kind:'resolution',id:'r1'}}]), /cycle/);
+  assert.equal(validateTypedRefs([], [{resolution_id:'r1',selected:{kind:'correction',id:'c1'}}]), true);
+});
+console.log(`CORRECTION3 ALL ${pass} TESTS PASS (cumulative)`);
