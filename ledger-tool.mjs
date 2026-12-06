@@ -281,6 +281,10 @@ export function consumeIntent(anchorFile, intent, targetFilePath) {
   if (!persisted) throw new Error('NON-OPERATIONAL: intent not persisted in anchor');
   if (canonicalize(persisted) !== canonicalize(intent)) throw new Error('NON-OPERATIONAL: persisted intent identity mismatch');
   if (!targetFilePath) throw new Error('NON-OPERATIONAL: target path required for consumption proof');
+  const expectedBase = intent.target_file === 'ledger' ? 'ledger.jsonl'
+    : intent.target_file === 'journal' ? 'recovery-journal.jsonl' : null;
+  if (!expectedBase || path.basename(targetFilePath) !== expectedBase)
+    throw new Error('NON-OPERATIONAL: targetFilePath does not match intent.target_file');
   const buf = fs.existsSync(targetFilePath) ? fs.readFileSync(targetFilePath) : Buffer.alloc(0);
   const slice = buf.subarray(intent.offset, intent.offset + intent.expected_length);
   if (slice.length !== intent.expected_length || sha256hex(slice) !== intent.expected_record_sha256)
@@ -385,6 +389,7 @@ export function reconcileIntents(dir, payloadsByIntentId = {}) {
         if (sha256hex(payload) !== intent.expected_record_sha256 ||
             payload.length !== intent.expected_length)
           throw new Error('NON-OPERATIONAL: supplied payload does not match intent');
+        assertTerminated(target);
         const fd = fs.openSync(target, 'a');
         try { fs.writeSync(fd, payload); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
         consumeIntentVerified(anchor, target, intent);
@@ -447,6 +452,8 @@ export function reconcileIntentsLocked(dir, payloads = {}) {
 }
 export function recoverLedgerFull(dir, payloads = {}) {
   return withLedgerLock(dir, () => {
+    for (const f of [path.join(dir,'ledger.jsonl'), path.join(dir,'recovery-journal.jsonl')])
+      assertTerminated(f);
     const ledger = path.join(dir, 'ledger.jsonl');
     const journal = path.join(dir, 'recovery-journal.jsonl');
     const j = scanFile(journal), l = scanFile(ledger);
@@ -511,6 +518,42 @@ export function validateTypedRefs(corrections, resolutions) {
       if (seen.has(cur.resolution_id)) throw new Error('BLOCKED: resolution cycle');
       seen.add(cur.resolution_id);
       cur = byId.get(cur.supersedes_resolution.id);
+    }
+  }
+  return true;
+}
+// validateTypedRefs complete (correction 5)
+export function validateTypedRefs2(corrections, resolutions) {
+  const allow = new Set(['correction', 'resolution']);
+  const corrIds = new Set(corrections.map(c => c.correction_id));
+  const resIds = new Set();
+  for (const r of resolutions) {
+    if (resIds.has(r.resolution_id)) throw new Error('BLOCKED: duplicate resolution_id');
+    resIds.add(r.resolution_id);
+  }
+  const checkRef = (ref) => {
+    if (!ref || typeof ref !== 'object' || Array.isArray(ref))
+      throw new Error('BLOCKED: malformed typed ref');
+    if (!allow.has(ref.kind)) throw new Error('BLOCKED: unknown typed-ref kind');
+    if (!ref.id || typeof ref.id !== 'string') throw new Error('BLOCKED: malformed typed ref id');
+    const declared = ref.kind === 'correction' ? corrIds : resIds;
+    if (!declared.has(ref.id)) throw new Error('BLOCKED: dangling typed ref');
+  };
+  for (const c of corrections) if (c.supersedes) checkRef(c.supersedes);
+  for (const r of resolutions) {
+    if (r.selected !== undefined && r.selected !== null) {
+      if (typeof r.selected === 'object' && 'kind' in r.selected) checkRef(r.selected);
+      else if (!(typeof r.selected === 'object' && 'literal_value' in r.selected))
+        throw new Error('BLOCKED: malformed selected value');
+    }
+    if (r.supersedes_resolution) checkRef(r.supersedes_resolution);
+  }
+  const byId = new Map(resolutions.map(r => [r.resolution_id, r]));
+  for (const r of resolutions) {
+    const seen = new Set(); let cur = r;
+    while (cur?.supersedes_resolution) {
+      if (seen.has(cur.resolution_id)) throw new Error('BLOCKED: resolution cycle');
+      seen.add(cur.resolution_id); cur = byId.get(cur.supersedes_resolution.id);
     }
   }
   return true;

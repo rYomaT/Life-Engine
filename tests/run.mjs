@@ -259,3 +259,31 @@ ok('typed-ref allowlist + dup resolution + cycle', () => {
   assert.equal(validateTypedRefs([], [{resolution_id:'r1',selected:{kind:'correction',id:'c1'}}]), true);
 });
 console.log(`CORRECTION3 ALL ${pass} TESTS PASS (cumulative)`);
+import { validateTypedRefs2, recoverLedgerFull as rlf } from '../ledger-tool.mjs';
+ok('valid-unterminated tail public entry points unchanged', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test5-'));
+  fs.writeFileSync(path.join(d,'ledger.jsonl'), '{"a":1}'); // valid, unterminated
+  fs.writeFileSync(path.join(d,'recovery-journal.jsonl'), '{"b":2}\n');
+  const beforeL = fs.readFileSync(path.join(d,'ledger.jsonl'));
+  const beforeJ = fs.readFileSync(path.join(d,'recovery-journal.jsonl'));
+  assert.throws(() => rlf(d), /unterminated/);
+  fs.writeFileSync(path.join(d,'recovery-journal.jsonl'), '{"b":2}');
+  assert.throws(() => persistBlocked(d, {blocked_id:'x1'}), /unterminated/);
+  fs.writeFileSync(path.join(d,'recovery-journal.jsonl'), beforeJ);
+  assert.deepEqual(fs.readFileSync(path.join(d,'ledger.jsonl')), beforeL);
+  assert.deepEqual(fs.readFileSync(path.join(d,'recovery-journal.jsonl')), beforeJ);
+});
+ok('consumeIntent wrong target path rejected', () => {
+  const payload = Buffer.from('{"q":9}\n');
+  const intent = appendWithIntent({anchorFile:J4,targetFile:L4,targetName:'ledger',payload});
+  const wrong = path.join(dir4, 'other.jsonl');
+  fs.writeFileSync(wrong, fs.readFileSync(L4)); // matching bytes, wrong file
+  assert.throws(() => consumeIntent(J4, intent, wrong), /does not match/);
+});
+ok('validateTypedRefs2 complete', () => {
+  assert.throws(() => validateTypedRefs2([], [{resolution_id:'r1', selected:'nope'}]), /BLOCKED/);
+  assert.throws(() => validateTypedRefs2([], [{resolution_id:'r1', selected:{kind:'correction',id:'ghost'}}]), /dangling/);
+  assert.throws(() => validateTypedRefs2([], [{resolution_id:'r1', supersedes_resolution:{kind:'resolution',id:'ghost'}}]), /dangling/);
+  assert.equal(validateTypedRefs2([{correction_id:'c1'}], [{resolution_id:'r1', selected:{kind:'correction',id:'c1'}}]), true);
+});
+console.log(`CORRECTION5 ALL ${pass} TESTS PASS (cumulative)`);
