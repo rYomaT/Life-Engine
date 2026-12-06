@@ -1,0 +1,171 @@
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { canonicalize, payloadSha256, validateNumberToken, scanFile, appendRecord, acquireLock, deriveCounts, sha256hex } from '../ledger-tool.mjs';
+
+let pass = 0; const ok = (name, fn) => { fn(); pass++; console.log('PASS', name); };
+
+// Canonical vectors (v1.8)
+ok('jcs key order', () => assert.equal(canonicalize({b:1,a:2}), '{"a":2,"b":1}'));
+ok('hash 0.1', () => assert.equal(payloadSha256({n:0.1}),
+  'c20c34ed16c837e86b4dcdb33f98c274c9f7da1231f64302082d2cd50743f951'));
+ok('neg zero', () => assert.equal(canonicalize({n:-0}), '{"n":0}'));
+ok('max safe int', () => assert.equal(validateNumberToken('9007199254740991'), 9007199254740991));
+for (const bad of ['9007199254740992','9007199254740992.0','9007199254740992e0','1e21','9007199254740991.5'])
+  ok('reject ' + bad, () => assert.throws(() => validateNumberToken(bad)));
+ok('nfc/nfd differ', () => assert.notEqual(payloadSha256({s:'é'}), payloadSha256({s:'é'})));
+
+// Scan / quarantine / tail states
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test-'));
+const ledger = path.join(dir, 'ledger.jsonl');
+ok('empty scan', () => assert.equal(scanFile(ledger).tail, 'empty'));
+appendRecord(ledger, {record_kind:'event', source:'cron', source_native_id:'r1'});
+ok('well-formed', () => { const s = scanFile(ledger); assert.equal(s.tail,'well-formed'); assert.equal(s.records.length,1); });
+fs.appendFileSync(ledger, '{"record_kind":"event","source":"cro');
+ok('torn tail', () => assert.equal(scanFile(ledger).tail, 'torn'));
+const torn = scanFile(ledger);
+appendRecord(ledger, {record_kind:'_pad'}); // newline terminates torn bytes via append framing check below
+// rebuild clean quarantine scenario
+const l2 = path.join(dir, 'l2.jsonl');
+const tornBytes = Buffer.from('{"record_kind":"event","source":"cro');
+fs.writeFileSync(l2, tornBytes);
+fs.appendFileSync(l2, '\n' + JSON.stringify({record_kind:'quarantine', qid:'q-test', file:'ledger',
+  offset:0, length:tornBytes.length, sha256:sha256hex(tornBytes)}) + '\n');
+ok('quarantined range skipped+disclosed', () => {
+  const s = scanFile(l2); assert.equal(s.quarantined.length,1); assert.equal(s.records.length,1); });
+const l3 = path.join(dir, 'l3.jsonl');
+fs.writeFileSync(l3, 'not json\n');
+ok('undeclared malformed BLOCKED', () => assert.throws(() => scanFile(l3), /BLOCKED/));
+
+// Lock: manual recovery only
+ok('lock blocks second writer', () => {
+  const release = acquireLock(dir);
+  assert.throws(() => acquireLock(dir), /manual recovery/);
+  release();
+  const r2 = acquireLock(dir); r2();
+});
+
+// Ingestion counts worked example (v0.4)
+ok('derive counts', () => {
+  const e = (id,h,d='accepted') => ({source:'cron', source_native_id:id, payload_sha256:h, disposition:d});
+  const c = deriveCounts([e('A','h1'),e('B','h2'),e('A','h1'),e('B','hX'),e('C','h3'),
+    e('A','h1'),e('B','hX'),e('C','h3'),e('A','h1'),e('B','hX'),e('C','h3')]);
+  assert.equal(c.confirmed_canonical_events, 2);
+  assert.equal(c.conflicted_identities, 1);
+  assert.equal(c.total_attempts, 11);
+});
+console.log(`ALL ${pass} TESTS PASS`);
+
+// --- Phase 2A step 2: append-intent runtime + correction derivation ---
+import { appendWithIntent, recoverLedger, deriveFieldState } from '../ledger-tool.mjs';
+const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test2-'));
+const L = path.join(dir2, 'ledger.jsonl'), J = path.join(dir2, 'recovery-journal.jsonl');
+ok('appendWithIntent exact bytes', () => {
+  const payload = Buffer.from('{"record_kind":"event","source":"cron","source_native_id":"r1"}\n');
+  const intent = appendWithIntent({ anchorFile: J, targetFile: L, targetName: 'ledger', payload });
+  assert.equal(fs.readFileSync(L).equals(payload), true);
+  assert.equal(intent.expected_length, payload.length);
+});
+ok('recoverLedger clean', () => {
+  const r = recoverLedger(dir2);
+  assert.equal(r.ledgerTail, 'well-formed'); assert.deepEqual(r.pendingIntents, []);
+});
+ok('simultaneous damage NON-OPERATIONAL', () => {
+  fs.appendFileSync(L, '{"torn'); fs.appendFileSync(J, '{"torn');
+  assert.throws(() => recoverLedger(dir2), /NON-OPERATIONAL/);
+});
+ok('correction chain confirmed', () => {
+  const s = deriveFieldState('failed',
+    [{correction_id:'c1', value:'completed', supersedes:null}], []);
+  assert.deepEqual(s, {status:'confirmed', value:'completed'});
+});
+ok('branching conflict', () => {
+  const s = deriveFieldState('failed',
+    [{correction_id:'c1', value:'completed', supersedes:null},
+     {correction_id:'c2', value:'blocked', supersedes:null}], []);
+  assert.equal(s.status, 'conflicted'); assert.equal(s.value, 'failed');
+});
+ok('resolution selects branch', () => {
+  const s = deriveFieldState('failed',
+    [{correction_id:'c1', value:'completed', supersedes:null},
+     {correction_id:'c2', value:'blocked', supersedes:null}],
+    [{resolution_id:'r1', selected:{kind:'correction', id:'c1'}, supersedes_resolution:null}]);
+  assert.equal(s.status, 'confirmed'); assert.equal(s.value, 'completed');
+});
+ok('literal resolution + pending correction', () => {
+  const s = deriveFieldState('failed',
+    [{correction_id:'c9', value:'completed', supersedes:null}],
+    [{resolution_id:'r1', selected:{value:'unknown'}, supersedes_resolution:null}]);
+  assert.equal(s.value, 'unknown'); assert.equal(s.pendingBranches, 1);
+});
+ok('competing resolutions conflicted', () => {
+  const s = deriveFieldState('failed', [],
+    [{resolution_id:'r1', selected:{value:'a'}, supersedes_resolution:null},
+     {resolution_id:'r2', selected:{value:'b'}, supersedes_resolution:null}]);
+  assert.equal(s.status, 'conflicted');
+});
+console.log(`STEP2 ALL ${pass} TESTS PASS (cumulative)`);
+ok('duplicate correction_id blocked', () => {
+  const s = deriveFieldState('x',
+    [{correction_id:'c1',value:'a',supersedes:null},{correction_id:'c1',value:'b',supersedes:null}], []);
+  assert.equal(s.status,'blocked');
+});
+ok('orphan reference blocked', () => {
+  const s = deriveFieldState('x',
+    [{correction_id:'c1',value:'a',supersedes:{kind:'correction',id:'nope'}}], []);
+  assert.equal(s.status,'blocked');
+});
+ok('cycle blocked', () => {
+  const s = deriveFieldState('x',
+    [{correction_id:'c1',value:'a',supersedes:{kind:'correction',id:'c2'}},
+     {correction_id:'c2',value:'b',supersedes:{kind:'correction',id:'c1'}}], []);
+  assert.equal(s.status,'blocked');
+});
+ok('order independence', () => {
+  const cs = [{correction_id:'c1',value:'completed',supersedes:null},
+              {correction_id:'c2',value:'blocked',supersedes:null}];
+  const rs = [{resolution_id:'r1',selected:{kind:'correction',id:'c1'},supersedes_resolution:null}];
+  assert.deepEqual(deriveFieldState('failed',cs,rs), deriveFieldState('failed',[...cs].reverse(),rs));
+});
+console.log(`STEP2-EVIDENCE ALL ${pass} TESTS PASS (cumulative)`);
+import { validateAppendIntent, scanIntents, consumeIntent, repairTornTail,
+  persistBlocked, persistClearance, deriveScopedFieldState, makeAppendIntent } from '../ledger-tool.mjs';
+const dir3 = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test3-'));
+const L3 = path.join(dir3,'ledger.jsonl'), J3 = path.join(dir3,'recovery-journal.jsonl');
+ok('intent validation recomputes id', () => {
+  const payload = Buffer.from('{"x":1}\n');
+  const intent = appendWithIntent({anchorFile:J3,targetFile:L3,targetName:'ledger',payload});
+  assert.equal(validateAppendIntent(intent), true);
+  assert.throws(() => validateAppendIntent({...intent, offset: 99}), /BLOCKED/);
+  assert.equal(scanIntents(J3).length, 1);
+});
+ok('consumption closure + zero extra appends', () => {
+  const payload = Buffer.from('{"x":1}\n');
+  const intent = makeAppendIntent('ledger', 0, payload);
+  const before = fs.statSync(L3).size;
+  assert.equal(consumeIntent(J3, intent).alreadyConsumed, false);
+  assert.equal(consumeIntent(J3, intent).alreadyConsumed, true);
+  assert.equal(fs.statSync(L3).size, before);
+});
+ok('quarantine repair torn tail', () => {
+  fs.appendFileSync(L3, '{"torn');
+  const r = repairTornTail({dir: dir3, fileName: 'ledger'});
+  assert.equal(r.repaired, true); assert.equal(r.tail, 'well-formed');
+});
+ok('blocked/clearance persistence + reuse', () => {
+  assert.equal(persistBlocked(dir3, {blocked_id:'blk-1', file_id:'ledger'}).reused, false);
+  assert.equal(persistBlocked(dir3, {blocked_id:'blk-1', file_id:'ledger'}).reused, true);
+  assert.equal(persistClearance(dir3, {clearance_id:'clr-1', blocked_id:'blk-1'}).reused, false);
+  assert.throws(() => persistClearance(dir3, {clearance_id:'clr-2', blocked_id:'nope'}), /BLOCKED/);
+});
+ok('cross-target/field isolation', () => {
+  const records = [
+    {record_kind:'correction', correction_id:'c1', target_record_id:'R1', field:'status', value:'completed', supersedes:null},
+    {record_kind:'correction', correction_id:'c2', target_record_id:'R2', field:'status', value:'blocked', supersedes:null},
+    {record_kind:'correction', correction_id:'c3', target_record_id:'R1', field:'category', value:'dev', supersedes:null}];
+  assert.equal(deriveScopedFieldState(records,'R1','status','failed').value, 'completed');
+  assert.equal(deriveScopedFieldState(records,'R2','status','failed').value, 'blocked');
+  assert.equal(deriveScopedFieldState(records,'R1','category','unknown').value, 'dev');
+});
+console.log(`EVIDENCE-FOLLOWUP ALL ${pass} TESTS PASS (cumulative)`);
