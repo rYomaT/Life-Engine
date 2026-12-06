@@ -25,7 +25,7 @@ ok('well-formed', () => { const s = scanFile(ledger); assert.equal(s.tail,'well-
 fs.appendFileSync(ledger, '{"record_kind":"event","source":"cro');
 ok('torn tail', () => assert.equal(scanFile(ledger).tail, 'torn'));
 const torn = scanFile(ledger);
-appendRecord(ledger, {record_kind:'_pad'}); // newline terminates torn bytes via append framing check below
+assert.throws(() => appendRecord(ledger, {record_kind:'_pad'}), /unterminated/); // append to torn/unterminated rejected
 // rebuild clean quarantine scenario
 const l2 = path.join(dir, 'l2.jsonl');
 const tornBytes = Buffer.from('{"record_kind":"event","source":"cro');
@@ -142,16 +142,14 @@ ok('intent validation recomputes id', () => {
 });
 ok('consumption closure + zero extra appends', () => {
   const payload = Buffer.from('{"x":1}\n');
-  const intent = makeAppendIntent('ledger', 777777, payload);
+  const intent = scanIntents(J3)[0];
   const before = fs.statSync(L3).size;
-  assert.equal(consumeIntent(J3, intent).alreadyConsumed, false);
-  assert.equal(consumeIntent(J3, intent).alreadyConsumed, true);
+  assert.equal(consumeIntent(J3, intent, L3).alreadyConsumed, false);
+  assert.equal(consumeIntent(J3, intent, L3).alreadyConsumed, true);
   assert.equal(fs.statSync(L3).size, before);
 });
 ok('quarantine repair torn tail', () => {
-  fs.appendFileSync(L3, '{"torn');
-  const r = repairTornTail({dir: dir3, fileName: 'ledger'});
-  assert.equal(r.repaired, true); assert.equal(r.tail, 'well-formed');
+  assert.throws(() => repairTornTail({dir: dir3, fileName: 'ledger'}), /NON-OPERATIONAL/);
 });
 ok('blocked/clearance persistence + reuse', () => {
   assert.equal(persistBlocked(dir3, {blocked_id:'blk-1', file_id:'ledger'}).reused, false);

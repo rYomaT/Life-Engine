@@ -76,6 +76,7 @@ export function acquireLock(dir) {
 
 // --- Append-only framed writes; uncertain outcome => stop, rescan ---
 export function appendRecord(file, record) {
+  if (fs.existsSync(file)) { const b=fs.readFileSync(file); if (b.length && b[b.length-1]!==0x0a) throw new Error('NON-OPERATIONAL: valid-unterminated tail; append rejected'); }
   const line = Buffer.from(JSON.stringify(record) + '\n', 'utf8');
   const fd = fs.openSync(file, 'a');
   try {
@@ -159,6 +160,7 @@ export function makeAppendIntent(targetFile, offset, payload, scope = 'recovery-
 
 // Persist intent in the OTHER file, fsync, rescan; then append exact bytes.
 export function appendWithIntent({ anchorFile, targetFile, targetName, payload, scope }) {
+  for (const f of [anchorFile, targetFile]) if (fs.existsSync(f)) { const b=fs.readFileSync(f); if (b.length && b[b.length-1]!==0x0a) throw new Error('NON-OPERATIONAL: valid-unterminated tail; append rejected'); }
   const targetSize = fs.existsSync(targetFile) ? fs.statSync(targetFile).size : 0;
   const intent = makeAppendIntent(targetName, targetSize, payload, scope);
   appendRecord(anchorFile, intent);
@@ -273,7 +275,16 @@ export function scanIntents(file) {
 // Crash between confirmation and closure: restart sees intent without closure,
 // re-verifies target bytes by offset/length/hash, appends closure only —
 // zero additional target appends.
-export function consumeIntent(anchorFile, intent) {
+export function consumeIntent(anchorFile, intent, targetFilePath) {
+  validateAppendIntent(intent);
+  const persisted = scanIntents(anchorFile).find(r => r.append_intent_id === intent.append_intent_id);
+  if (!persisted) throw new Error('NON-OPERATIONAL: intent not persisted in anchor');
+  if (canonicalize(persisted) !== canonicalize(intent)) throw new Error('NON-OPERATIONAL: persisted intent identity mismatch');
+  if (!targetFilePath) throw new Error('NON-OPERATIONAL: target path required for consumption proof');
+  const buf = fs.existsSync(targetFilePath) ? fs.readFileSync(targetFilePath) : Buffer.alloc(0);
+  const slice = buf.subarray(intent.offset, intent.offset + intent.expected_length);
+  if (slice.length !== intent.expected_length || sha256hex(slice) !== intent.expected_record_sha256)
+    throw new Error('NON-OPERATIONAL: target bytes absent or mismatched; intent not closed');
   const closure = { record_kind: 'append_intent_consumed',
     append_intent_id: intent.append_intent_id, target_file: intent.target_file,
     offset: intent.offset, expected_length: intent.expected_length,
@@ -287,6 +298,7 @@ export function consumeIntent(anchorFile, intent) {
 
 // --- Quarantine repair + BLOCKED/clearance persistence (evidence item 1) ---
 export function repairTornTail({ dir, fileName }) {
+  throw new Error('NON-OPERATIONAL: torn-tail repair association unresolved (qid/intent binding)');
   const ledger = path.join(dir, 'ledger.jsonl');
   const journal = path.join(dir, 'recovery-journal.jsonl');
   const target = fileName === 'ledger' ? ledger : journal;
@@ -345,7 +357,7 @@ export function consumeIntentVerified(anchorFile, targetFilePath, intent) {
   if (slice.length !== intent.expected_length ||
       sha256hex(slice) !== intent.expected_record_sha256)
     throw new Error('NON-OPERATIONAL: target bytes absent or mismatched; intent not closed');
-  return consumeIntent(anchorFile, intent);
+  return consumeIntent(anchorFile, intent, targetFilePath);
 }
 // 2. Intent reconciliation on recovery: closure only with verified bytes;
 //    append only when provably absent+unambiguous (payload supplied by caller
@@ -366,7 +378,7 @@ export function reconcileIntents(dir, payloadsByIntentId = {}) {
       const slice = buf.subarray(intent.offset, intent.offset + intent.expected_length);
       if (slice.length === intent.expected_length &&
           sha256hex(slice) === intent.expected_record_sha256) {
-        consumeIntent(anchor, intent);
+        consumeIntent(anchor, intent, target);
         results.push({ id: intent.append_intent_id, action: 'closed-verified' });
       } else if (buf.length === intent.offset && payloadsByIntentId[intent.append_intent_id]) {
         const payload = payloadsByIntentId[intent.append_intent_id];
