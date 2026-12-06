@@ -283,7 +283,11 @@ export function consumeIntent(anchorFile, intent, targetFilePath) {
   if (!targetFilePath) throw new Error('NON-OPERATIONAL: target path required for consumption proof');
   const expectedBase = intent.target_file === 'ledger' ? 'ledger.jsonl'
     : intent.target_file === 'journal' ? 'recovery-journal.jsonl' : null;
-  if (!expectedBase || path.basename(targetFilePath) !== expectedBase)
+  const expectedPath = expectedBase ? path.join(path.dirname(path.resolve(anchorFile)), expectedBase) : null;
+  // Symlink policy: resolve realpath when file exists; must equal expected sibling.
+  const actualPath = fs.existsSync(targetFilePath) ? fs.realpathSync(targetFilePath) : path.resolve(targetFilePath);
+  const expectedReal = expectedPath && fs.existsSync(expectedPath) ? fs.realpathSync(expectedPath) : expectedPath;
+  if (!expectedPath || actualPath !== expectedReal)
     throw new Error('NON-OPERATIONAL: targetFilePath does not match intent.target_file');
   const buf = fs.existsSync(targetFilePath) ? fs.readFileSync(targetFilePath) : Buffer.alloc(0);
   const slice = buf.subarray(intent.offset, intent.offset + intent.expected_length);
@@ -493,7 +497,8 @@ export function consumeIntentStrict(anchorFile, targetFilePath, intent) {
 export function repairTornTailGuarded() {
   throw new Error('NON-OPERATIONAL: torn-tail repair association unresolved (qid/intent binding)');
 }
-export function validateTypedRefs(corrections, resolutions) {
+export function validateTypedRefs(corrections, resolutions) { return validateTypedRefs2(corrections, resolutions); }
+function validateTypedRefsLegacy(corrections, resolutions) {
   const allow = new Set(['correction', 'resolution']);
   const resIds = new Set();
   for (const r of resolutions) {
@@ -524,6 +529,12 @@ export function validateTypedRefs(corrections, resolutions) {
 }
 // validateTypedRefs complete (correction 5)
 export function validateTypedRefs2(corrections, resolutions) {
+  if (!Array.isArray(corrections) || !Array.isArray(resolutions))
+    throw new Error('BLOCKED: corrections/resolutions must be arrays');
+  for (const c of corrections)
+    if (!c || typeof c !== 'object' || !c.correction_id) throw new Error('BLOCKED: malformed correction entry');
+  for (const r of resolutions)
+    if (!r || typeof r !== 'object' || !r.resolution_id) throw new Error('BLOCKED: malformed resolution entry');
   const allow = new Set(['correction', 'resolution']);
   const corrIds = new Set(corrections.map(c => c.correction_id));
   const resIds = new Set();
@@ -558,3 +569,4 @@ export function validateTypedRefs2(corrections, resolutions) {
   }
   return true;
 }
+// null-entry guards are inside validateTypedRefs2 via wrapper below

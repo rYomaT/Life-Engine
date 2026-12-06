@@ -256,9 +256,9 @@ ok('typed-ref allowlist + dup resolution + cycle', () => {
   assert.throws(() => validateTypedRefs([], [
     {resolution_id:'r1',supersedes_resolution:{kind:'resolution',id:'r2'}},
     {resolution_id:'r2',supersedes_resolution:{kind:'resolution',id:'r1'}}]), /cycle/);
-  assert.equal(validateTypedRefs([], [{resolution_id:'r1',selected:{kind:'correction',id:'c1'}}]), true);
+  assert.equal(validateTypedRefs([{correction_id:'c1'}], [{resolution_id:'r1',selected:{kind:'correction',id:'c1'}}]), true);
 });
-console.log(`CORRECTION3 ALL ${pass} TESTS PASS (cumulative)`);
+console.log(`CORRECTION ALL ${pass} TESTS PASS (cumulative)`);
 import { validateTypedRefs2, recoverLedgerFull as rlf } from '../ledger-tool.mjs';
 ok('valid-unterminated tail public entry points unchanged', () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test5-'));
@@ -286,4 +286,29 @@ ok('validateTypedRefs2 complete', () => {
   assert.throws(() => validateTypedRefs2([], [{resolution_id:'r1', supersedes_resolution:{kind:'resolution',id:'ghost'}}]), /dangling/);
   assert.equal(validateTypedRefs2([{correction_id:'c1'}], [{resolution_id:'r1', selected:{kind:'correction',id:'c1'}}]), true);
 });
-console.log(`CORRECTION5 ALL ${pass} TESTS PASS (cumulative)`);
+console.log(`CORRECTION5-FINAL ALL ${pass} TESTS PASS (cumulative)`);
+ok('consumeIntent different-dir same basename rejected', () => {
+  const payload = Buffer.from('{"r":7}\n');
+  const intent = appendWithIntent({anchorFile:J4,targetFile:L4,targetName:'ledger',payload});
+  const otherDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-other-'));
+  const wrong = path.join(otherDir, 'ledger.jsonl');
+  fs.writeFileSync(wrong, fs.readFileSync(L4));
+  const jBefore = fs.readFileSync(J4);
+  assert.throws(() => consumeIntent(J4, intent, wrong), /does not match/);
+  assert.deepEqual(fs.readFileSync(J4), jBefore);
+});
+ok('public validateTypedRefs enforces rules', () => {
+  assert.throws(() => validateTypedRefs([null], []), /BLOCKED/);
+  assert.throws(() => validateTypedRefs([], [null]), /BLOCKED/);
+  assert.throws(() => validateTypedRefs([], [{resolution_id:'r1', selected:42}]), /BLOCKED/);
+  assert.throws(() => validateTypedRefs([], [{resolution_id:'r1', supersedes_resolution:{kind:'resolution',id:'ghost'}}]), /dangling/);
+});
+ok('unterminated appendWithIntent/persistClearance unchanged', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test6-'));
+  const L = path.join(d,'ledger.jsonl'), J = path.join(d,'recovery-journal.jsonl');
+  fs.writeFileSync(L, '{"a":1}'); fs.writeFileSync(J, '{"b":2}\n');
+  const bL = fs.readFileSync(L), bJ = fs.readFileSync(J);
+  assert.throws(() => appendWithIntent({anchorFile:J,targetFile:L,targetName:'ledger',payload:Buffer.from('{"c":3}\n')}), /unterminated/);
+  assert.deepEqual(fs.readFileSync(L), bL); assert.deepEqual(fs.readFileSync(J), bJ);
+});
+console.log(`CORRECTION6 ALL ${pass} TESTS PASS (cumulative)`);
