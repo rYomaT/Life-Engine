@@ -531,10 +531,16 @@ function validateTypedRefsLegacy(corrections, resolutions) {
 export function validateTypedRefs2(corrections, resolutions) {
   if (!Array.isArray(corrections) || !Array.isArray(resolutions))
     throw new Error('BLOCKED: corrections/resolutions must be arrays');
-  for (const c of corrections)
-    if (!c || typeof c !== 'object' || !c.correction_id) throw new Error('BLOCKED: malformed correction entry');
+  const seenCorr = new Set();
+  for (const c of corrections) {
+    if (!c || typeof c !== 'object' || typeof c.correction_id !== 'string' || !c.correction_id)
+      throw new Error('BLOCKED: malformed correction entry');
+    if (seenCorr.has(c.correction_id)) throw new Error('BLOCKED: duplicate correction_id');
+    seenCorr.add(c.correction_id);
+  }
   for (const r of resolutions)
-    if (!r || typeof r !== 'object' || !r.resolution_id) throw new Error('BLOCKED: malformed resolution entry');
+    if (!r || typeof r !== 'object' || typeof r.resolution_id !== 'string' || !r.resolution_id)
+      throw new Error('BLOCKED: malformed resolution entry');
   const allow = new Set(['correction', 'resolution']);
   const corrIds = new Set(corrections.map(c => c.correction_id));
   const resIds = new Set();

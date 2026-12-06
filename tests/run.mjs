@@ -312,3 +312,31 @@ ok('unterminated appendWithIntent/persistClearance unchanged', () => {
   assert.deepEqual(fs.readFileSync(L), bL); assert.deepEqual(fs.readFileSync(J), bJ);
 });
 console.log(`CORRECTION6 ALL ${pass} TESTS PASS (cumulative)`);
+ok('duplicate/numeric/missing correction ids BLOCKED', () => {
+  assert.throws(() => validateTypedRefs([{correction_id:'c1'},{correction_id:'c1'}], []), /duplicate correction/);
+  assert.throws(() => validateTypedRefs([{correction_id:123}], []), /BLOCKED/);
+  assert.throws(() => validateTypedRefs([{}], []), /BLOCKED/);
+  assert.throws(() => validateTypedRefs([], [{resolution_id:42}]), /BLOCKED/);
+});
+ok('persistClearance unterminated journal unchanged', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test7-'));
+  const L = path.join(d,'ledger.jsonl'), J = path.join(d,'recovery-journal.jsonl');
+  fs.writeFileSync(L, '{"a":1}\n');
+  persistBlocked(d, {blocked_id:'blk-9', file_id:'ledger'});
+  const j = fs.readFileSync(J); fs.writeFileSync(J, j.subarray(0, j.length-1)); // strip final LF
+  const bL = fs.readFileSync(L), bJ = fs.readFileSync(J);
+  assert.throws(() => persistClearance(d, {clearance_id:'clr-9', blocked_id:'blk-9'}), /unterminated|BLOCKED/);
+  assert.deepEqual(fs.readFileSync(L), bL); assert.deepEqual(fs.readFileSync(J), bJ);
+});
+ok('direct reconcileIntents unterminated unchanged', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-test8-'));
+  const L = path.join(d,'ledger.jsonl'), J = path.join(d,'recovery-journal.jsonl');
+  const payload = Buffer.from('{"a":1}\n');
+  const intent = makeAppendIntent('ledger', 0, payload);
+  appendRecord(J, intent);
+  fs.writeFileSync(L, '{"x":1}'); // valid unterminated target
+  const bL = fs.readFileSync(L), bJ = fs.readFileSync(J);
+  assert.throws(() => reconcileIntents(d, {[intent.append_intent_id]: payload}), /unterminated|NON-OPERATIONAL|ambiguous/);
+  assert.deepEqual(fs.readFileSync(L), bL); assert.deepEqual(fs.readFileSync(J), bJ);
+});
+console.log(`CORRECTION7 ALL ${pass} TESTS PASS (cumulative)`);
