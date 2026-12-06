@@ -335,3 +335,63 @@ export function deriveScopedFieldState(records, targetRecordId, field, original)
     r.target_record_id === targetRecordId && r.field === field);
   return deriveFieldState(original, corrections, resolutions);
 }
+
+// --- Correction round (Gress source review, baseline 78f11338) ---
+// 1. Verified consumption: never close without proof target bytes match.
+export function consumeIntentVerified(anchorFile, targetFilePath, intent) {
+  validateAppendIntent(intent);
+  const buf = fs.existsSync(targetFilePath) ? fs.readFileSync(targetFilePath) : Buffer.alloc(0);
+  const slice = buf.subarray(intent.offset, intent.offset + intent.expected_length);
+  if (slice.length !== intent.expected_length ||
+      sha256hex(slice) !== intent.expected_record_sha256)
+    throw new Error('NON-OPERATIONAL: target bytes absent or mismatched; intent not closed');
+  return consumeIntent(anchorFile, intent);
+}
+// 2. Intent reconciliation on recovery: closure only with verified bytes;
+//    append only when provably absent+unambiguous (payload supplied by caller
+//    matching intent hash); otherwise fail closed.
+export function reconcileIntents(dir, payloadsByIntentId = {}) {
+  const ledger = path.join(dir, 'ledger.jsonl');
+  const journal = path.join(dir, 'recovery-journal.jsonl');
+  const results = [];
+  for (const [anchor, target, name] of [[journal, ledger, 'ledger'], [ledger, journal, 'journal']]) {
+    const intents = scanIntents(anchor);
+    const { records } = scanFile(anchor);
+    for (const intent of intents) {
+      if (records.some(r => r.record_kind === 'append_intent_consumed' &&
+          r.append_intent_id === intent.append_intent_id)) {
+        results.push({ id: intent.append_intent_id, action: 'already-consumed' }); continue;
+      }
+      const buf = fs.existsSync(target) ? fs.readFileSync(target) : Buffer.alloc(0);
+      const slice = buf.subarray(intent.offset, intent.offset + intent.expected_length);
+      if (slice.length === intent.expected_length &&
+          sha256hex(slice) === intent.expected_record_sha256) {
+        consumeIntent(anchor, intent);
+        results.push({ id: intent.append_intent_id, action: 'closed-verified' });
+      } else if (buf.length === intent.offset && payloadsByIntentId[intent.append_intent_id]) {
+        const payload = payloadsByIntentId[intent.append_intent_id];
+        if (sha256hex(payload) !== intent.expected_record_sha256 ||
+            payload.length !== intent.expected_length)
+          throw new Error('NON-OPERATIONAL: supplied payload does not match intent');
+        const fd = fs.openSync(target, 'a');
+        try { fs.writeSync(fd, payload); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+        consumeIntentVerified(anchor, target, intent);
+        results.push({ id: intent.append_intent_id, action: 'appended-then-closed' });
+      } else {
+        throw new Error('NON-OPERATIONAL: intent target state ambiguous or mismatched');
+      }
+    }
+  }
+  return results;
+}
+// 4. Locking contract: runtime paths acquire ledger.lock; concurrent holder fails closed.
+export function withLedgerLock(dir, fn) {
+  const release = acquireLock(dir);
+  try { return fn(); } finally { release(); }
+}
+// 5. Payload ingestion: exact-decimal token validation on incoming payload text.
+export function ingestPayloadText(text) {
+  const tokens = text.match(/-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g) || [];
+  for (const t of tokens) validateNumberToken(t);
+  return JSON.parse(text);
+}

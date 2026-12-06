@@ -169,3 +169,37 @@ ok('cross-target/field isolation', () => {
   assert.equal(deriveScopedFieldState(records,'R1','category','unknown').value, 'dev');
 });
 console.log(`EVIDENCE-FOLLOWUP ALL ${pass} TESTS PASS (cumulative)`);
+import { consumeIntentVerified, reconcileIntents, withLedgerLock, ingestPayloadText } from '../ledger-tool.mjs';
+ok('consume verified requires target proof', () => {
+  const payload = Buffer.from('{"y":2}\n');
+  const intent = appendWithIntent({anchorFile:J3,targetFile:L3,targetName:'ledger',payload});
+  assert.equal(consumeIntentVerified(J3, L3, intent).alreadyConsumed, false);
+  const fake = makeAppendIntent('ledger', 99999, payload);
+  assert.throws(() => consumeIntentVerified(J3, L3, fake), /NON-OPERATIONAL/);
+});
+ok('reconcile crash after append before closure', () => {
+  const payload = Buffer.from('{"z":3}\n');
+  appendWithIntent({anchorFile:J3,targetFile:L3,targetName:'ledger',payload});
+  const sizeBefore = fs.statSync(L3).size;
+  const res = reconcileIntents(dir3);
+  assert.ok(res.some(r => r.action === 'closed-verified'));
+  assert.equal(fs.statSync(L3).size, sizeBefore); // zero duplicate appends
+});
+ok('reconcile ambiguous fails closed', () => {
+  const payload = Buffer.from('{"w":4}\n');
+  const intent = makeAppendIntent('ledger', 123456, payload);
+  appendRecord(J3, intent);
+  assert.throws(() => reconcileIntents(dir3), /NON-OPERATIONAL/);
+});
+ok('lock contract blocks concurrent holder', () => {
+  const release = acquireLock(dir3);
+  assert.throws(() => withLedgerLock(dir3, () => {}), /lock|LOCK|held/i);
+  release();
+  assert.equal(withLedgerLock(dir3, () => 42), 42);
+});
+ok('ingestion validates number tokens', () => {
+  assert.deepEqual(ingestPayloadText('{"n":0.1}'), {n:0.1});
+  assert.throws(() => ingestPayloadText('{"n":1e21}'));
+  assert.throws(() => ingestPayloadText('{"n":9007199254740992}'));
+});
+console.log(`CORRECTION ALL ${pass} TESTS PASS (cumulative)`);
