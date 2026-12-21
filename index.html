@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#111827"><title>Life Engine — Dashboard v0.3.4</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#141c2f;--line:#2b3854;--text:#edf2ff;--muted:#9eacc7;--accent:#8bb8ff;--good:#9be2c1;--warn:#f4cf8a;--danger:#ff9d9d}*{box-sizing:border-box}body{margin:0;background:radial-gradient(1000px 500px at 20% -10%,#1c3155 0%,transparent 60%),var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Noto Sans JP",sans-serif}button,input,textarea,select{font:inherit}button{border:1px solid var(--line);background:#24334f;color:var(--text);border-radius:12px;padding:10px 13px;cursor:pointer;min-height:44px}button.primary{background:#315b91;border-color:#527fb7}button.ghost{background:transparent}button.danger{border-color:#75434b;color:#ffc1c1}button:disabled{opacity:.45;cursor:not-allowed}input,textarea,select{width:100%;background:#0d1526;color:var(--text);border:1px solid var(--line);border-radius:11px;padding:11px 12px;min-height:44px}textarea{min-height:90px;resize:vertical}label{display:block;color:var(--muted);font-size:13px;margin:0 0 6px}.app{max-width:1180px;margin:auto;padding:22px 18px 60px}.top{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:20px}.brand h1{font-size:23px;margin:0}.brand p{color:var(--muted);margin:3px 0 0;font-size:13px}.top-actions{display:flex;gap:8px;flex-wrap:wrap}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}.stat,.panel,.node-card{background:linear-gradient(145deg,var(--panel),#111a2c);border:1px solid var(--line);border-radius:17px}.stat{padding:14px 16px}.stat b{font-size:25px;display:block}.stat span{color:var(--muted);font-size:12px}.layout{display:grid;grid-template-columns:minmax(280px,360px) 1fr;gap:16px;align-items:start}.panel{padding:17px}.panel h2{font-size:17px;margin:0 0 13px}.stack{display:grid;gap:12px}.field{display:grid;gap:6px}.row{display:flex;gap:8px;align-items:center}.row>*{min-width:0}.row.wrap{flex-wrap:wrap}.tabs{display:flex;gap:7px;margin-bottom:13px;flex-wrap:wrap}.tabs button.active,.graph-controls button.active{background:#315b91;border-color:#6b9bd7}.muted{color:var(--muted)}.small{font-size:12px}.toolbar{display:flex;gap:8px;align-items:center;margin-bottom:12px}.toolbar input{flex:1}.toolbar select{max-width:150px}.node-list{display:grid;gap:9px}.node-card{padding:13px;text-align:left;width:100%;display:block;background:#121b2e}.node-card.selected{border-color:var(--accent);box-shadow:0 0 0 1px #8bb8ff44}.node-card strong{display:block;font-size:15px;overflow-wrap:anywhere}.node-card .meta{font-size:12px;color:var(--muted);margin-top:4px}.pill{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 8px;font-size:11px;color:#c7d5ee;margin-right:4px}.empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:14px}.detail-title{font-size:21px;margin:0 0 6px;overflow-wrap:anywhere}.detail-body{white-space:pre-wrap;overflow-wrap:anywhere;color:#d5def0}.section{border-top:1px solid var(--line);padding-top:13px;margin-top:14px}.connection{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:9px 10px;border:1px solid var(--line);border-radius:11px;margin-top:7px}.connection button{min-height:38px;padding:6px 9px}.graph-wrap{height:470px;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:radial-gradient(circle at center,#1b2b47,#0d1526 70%)}svg{width:100%;height:100%;touch-action:pan-y}.edge{stroke:#6e8ebc;stroke-width:1.8;opacity:.8}.edge.proposed{stroke:#e4b66b;stroke-dasharray:6 5}.edge.rejected{stroke:#9b6870;stroke-dasharray:2 6;opacity:.35}.gnode{cursor:pointer}.gnode circle{fill:#28466e;stroke:#9bc4ff;stroke-width:1.5}.gnode.proposed circle{stroke:#e4b66b}.gnode.rejected circle{opacity:.45;stroke:#9b6870}.gnode text{fill:#f0f5ff;font-size:12px;text-anchor:middle;pointer-events:none}.gnode.focus circle{fill:#527db4;stroke:#d7e8ff;stroke-width:2.5}.graph-controls{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px}.graph-selection{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#111a2b}.hint{background:#111a2b;border:1px solid var(--line);padding:10px 12px;border-radius:12px;color:var(--muted);font-size:12px;margin-bottom:12px}.hidden{display:none!important}.footer{color:#73819c;font-size:11px;text-align:center;margin-top:18px}.file-label{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:12px;padding:9px 12px;min-height:44px;cursor:pointer;background:transparent}#fileImport{display:none}.notice{font-size:12px;color:var(--warn)}.graph-path{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:9px 0;color:var(--muted);font-size:12px}.graph-path button{min-height:34px;padding:5px 9px;font-size:12px}.graph-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.graph-toolbar input{flex:1;min-width:150px}.graph-summary{font-size:12px;color:var(--muted);margin:7px 0}
+@media(max-width:760px){.app{padding:15px 12px 40px}.top{align-items:flex-start;flex-direction:column}.stats{gap:8px}.stat{padding:11px}.stat b{font-size:21px}.layout{grid-template-columns:1fr}.graph-wrap{height:420px}.toolbar{flex-wrap:wrap}.toolbar input{flex-basis:100%}.toolbar select{flex:1;max-width:none}.top-actions button{flex:1}.panel{padding:14px}.connection{align-items:flex-start;flex-direction:column}.connection .row{width:100%}.connection .row button{flex:1}}
+
+/* Map View v1 */
+body.map-mode .app{max-width:none;padding:8px 8px 12px}
+body.map-mode .hint,body.map-mode .stats,body.map-mode .footer{display:none}
+body.map-mode .top{margin-bottom:8px}
+body.map-mode .brand p{display:none}
+body.map-mode .layout{grid-template-columns:1fr;gap:8px}
+body.map-mode aside.panel{display:none}
+body.map-mode.nav-open aside.panel{display:block}
+body.map-mode .panel{padding:10px}
+.graph-wrap{position:relative;height:min(72dvh,760px)}
+body.map-mode .graph-wrap{height:calc(100dvh - 210px);min-height:420px}
+body.map-mode.nav-open .graph-wrap{height:52dvh}
+svg{width:100%;height:100%;touch-action:none}
+.gnode text{font-size:13px;font-weight:600}
+.gnode circle.hit{fill:transparent;stroke:none}
+.map-tools{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:8px;z-index:3}
+.map-tools button{min-width:48px;min-height:48px;border-radius:14px;background:#1b2a45e6;font-size:18px;padding:8px}
+.map-tools button.fit{font-size:13px}
+#navToggle{display:none}
+body.map-mode #navToggle{display:inline-flex;align-items:center}
+.graph-selection{max-height:28dvh;overflow:auto}
+@media(max-width:760px){
+ .graph-wrap{height:62dvh}
+ body.map-mode .graph-wrap{height:calc(100dvh - 205px);min-height:400px}
+ body.map-mode.nav-open .graph-wrap{height:48dvh}
+ .gnode text{font-size:14px}
+ .tabs button{flex:1;min-height:48px}
+ .graph-controls button{min-height:48px;flex:1}
+ .graph-selection{position:sticky;bottom:8px;z-index:2;max-height:24dvh}
+ .top-actions button,.file-label{min-height:48px}
+}
+
+body.map-mode .graph-desc,body.map-mode .graph-legend,body.map-mode .graph-summary{display:none}
+body.map-mode .graph-wrap{height:calc(100dvh - 330px);min-height:340px}
+body.map-mode.nav-open .graph-wrap{height:44dvh}
+.graph-selection{position:static;max-height:22dvh}
+@media(max-width:760px){body.map-mode .graph-wrap{height:calc(100dvh - 330px);min-height:340px}.graph-selection{position:static;max-height:22dvh}}
+</style></head><body><main class="app">
+<header class="top"><div class="brand"><h1>Life Engine</h1><p>自分の世界を、記録から育てる。 <span class="pill">Dashboard v0.3.4</span></p></div><div class="top-actions"><button id="navToggle" type="button" aria-expanded="false">☰ 記録</button><button id="exportBtn">JSONバックアップ</button><label class="file-label" for="fileImport">JSONを取り込む</label><input id="fileImport" type="file" accept="application/json,.json"></div></header>
+<div class="hint">まず記録。分類やつながりは後からで大丈夫。データはこのブラウザ内に保存されます。v0.3.3と同じ保存領域・データ形式を引き継ぎます。</div>
+<section class="stats"><div class="stat"><b id="nodeCount">0</b><span>ノード</span></div><div class="stat"><b id="edgeCount">0</b><span>つながり</span></div><div class="stat"><b id="recentCount">0</b><span>最近追加（7日）</span></div></section>
+<div class="layout"><aside class="panel"><h2>新しく記録する</h2><form id="nodeForm" class="stack"><div class="field"><label for="nodeTitle">タイトル *</label><input id="nodeTitle" maxlength="160" required placeholder="例：変拍子のリズム構造"></div><div class="field"><label for="nodeContent">メモ（任意）</label><textarea id="nodeContent" maxlength="12000" placeholder="思いついたこと、気になること、気づきなど"></textarea></div><div class="field"><label for="nodeKind">種類（任意・後から変更できます）</label><select id="nodeKind"><option value="">未分類のまま</option><option>興味</option><option>疑問</option><option>アイデア</option><option>発見</option><option>知識</option><option>人・組織</option><option>価値観</option><option>目的</option><option>目標</option><option>プロジェクト</option><option>活動</option><option>経験</option><option>学び</option><option>その他</option></select></div><button class="primary" type="submit">記録する</button></form>
+<div class="section"><h2>つながりを追加</h2><form id="edgeForm" class="stack"><div class="field"><label for="edgeFrom">元になるノード</label><select id="edgeFrom" required></select></div><div class="field"><label for="edgeType">関係</label><select id="edgeType"><option>関連する</option><option>発展する</option><option>影響する</option><option>応用する</option><option>支える</option><option>対立する</option><option>含む</option><option>刺激を受けた</option><option>一部である</option></select></div><div class="field"><label for="edgeTo">つながる先</label><select id="edgeTo" required></select></div><button type="submit">つながりを保存</button><p class="small muted">関係はノードとは別に保存されます。AIによる自動確定は行いません。</p></form></div></aside>
+<section class="panel"><div class="tabs"><button class="active" data-tab="list">一覧</button><button data-tab="detail">詳細</button><button data-tab="graph">マップ</button></div>
+<div id="tab-list"><div class="toolbar"><input id="search" placeholder="検索する"><select id="kindFilter"><option value="">すべての種類</option></select></div><div id="nodeList" class="node-list"></div></div>
+<div id="tab-detail" class="hidden"><div id="detailContent" class="empty">一覧からノードを選ぶと詳細が表示されます。</div></div>
+<div id="tab-graph" class="hidden"><div class="graph-controls"><button class="active" id="wholeGraph">全体マップ</button><button id="focusGraph">フォーカス</button></div><div class="small muted graph-desc">ノードを選ぶと、その項目を中心にできます。フォーカス内の別ノードを選ぶと、そこへ視点が移動します。</div><div class="graph-path" id="graphPath"><span>マップの現在地：全体</span></div><div class="graph-toolbar"><input id="graphSearch" placeholder="マップ内のノードを検索"><button id="clearGraphSearch" class="ghost">検索解除</button></div><div class="row wrap small muted graph-legend" style="gap:14px;margin-bottom:8px"><span>— 確認済みの関係</span><span style="color:#e4b66b">┄ 提案中の関係</span><span style="color:#9b6870">⋯ 見送り</span></div><div id="graphArea" class="graph-wrap"><div class="empty" style="margin:18px">ノードを記録すると、ここにマップが表示されます。</div></div><div id="graphConnectPanel" class="hint" style="margin-top:10px">
+  <strong>マップからつながりを作る</strong>
+  <div id="graphConnectStatus" style="margin-top:6px">まず接続元のノードを選んでください。</div>
+  <div class="row wrap" style="margin-top:8px">
+    <select id="graphConnectType" aria-label="関係の種類" style="flex:1;min-width:150px">
+      <option>関連する</option><option>発展する</option><option>影響する</option>
+      <option>応用する</option><option>支える</option><option>対立する</option>
+      <option>含む</option><option>刺激を受けた</option><option>一部である</option>
+    </select>
+    <button id="graphConnectCancel" class="ghost" type="button">解除</button>
+  </div>
+</div><div id="graphSummary" class="graph-summary"></div><div id="graphSelection" class="graph-selection"><span class="small muted">マップ上のノードを選択すると、ここに表示されます。</span></div></div></div>
+</section></div><div class="footer">Local-first prototype · v0.3.4 · データは外部送信されません</div></main>
+<script>
+(()=>{'use strict';
+const KEY='life-engine-graph-v0.3';const $=id=>document.getElementById(id);let state={schemaVersion:'0.3.0',nodes:[],relationships:[]};let selectedId=null,activeTab='list',graphMode='whole',storageBlocked=false,focusTrail=[];let mapView={x:0,y:0,k:1};let MAP_W=900,MAP_H=450;function clampMapView(){mapView.k=Math.min(4,Math.max(.45,mapView.k));}function fitMap(){mapView={x:0,y:0,k:1};applyMapView();}function applyMapView(){const g=document.getElementById('mapViewport');if(g)g.setAttribute('transform',`translate(${mapView.x} ${mapView.y}) scale(${mapView.k})`);}function zoomMapAt(f,cx,cy){const old=mapView.k;mapView.k=Math.min(4,Math.max(.45,old*f));const r=mapView.k/old;mapView.x=cx-(cx-mapView.x)*r;mapView.y=cy-(cy-mapView.y)*r;applyMapView();}
+const uid=()=>crypto.randomUUID?crypto.randomUUID():'n-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function load(){let raw=null;try{raw=localStorage.getItem(KEY);if(raw){const x=JSON.parse(raw);if(x&&x.schemaVersion==='0.3.0'&&Array.isArray(x.nodes)&&Array.isArray(x.relationships))state=x;else throw Error('保存データの形式が不正です');}}catch(e){storageBlocked=true;try{if(raw&&!localStorage.getItem(KEY+'-recovery'))localStorage.setItem(KEY+'-recovery',raw);}catch(_){}alert('保存データを読み込めませんでした。安全のため、この画面からの保存を停止しました。元データは上書きしません。\n'+e.message);}}
+function save(){if(storageBlocked){alert('保存は停止中です。復旧用データを確認するまで変更は保存されません。');return;}localStorage.setItem(KEY,JSON.stringify(state));render();}
+function node(id){return state.nodes.find(n=>n.id===id)}function relationsFor(id){return state.relationships.filter(r=>r.from===id||r.to===id)}function otherEnd(r,id){return r.from===id?r.to:r.from}
+function setTab(tab){activeTab=tab;document.body.classList.toggle('map-mode',tab==='graph');if(tab!=='graph')document.body.classList.remove('nav-open');document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));['list','detail','graph'].forEach(t=>$('tab-'+t).classList.toggle('hidden',t!==tab));if(tab==='graph')drawGraph();if(tab==='detail')renderDetail();}
+function render(){ $('nodeCount').textContent=state.nodes.length;$('edgeCount').textContent=state.relationships.length;const since=Date.now()-7*864e5;$('recentCount').textContent=state.nodes.filter(n=>new Date(n.createdAt).getTime()>=since).length;renderOptions();renderList();renderDetail();if(activeTab==='graph')drawGraph();}
+function renderOptions(){const oldFrom=$('edgeFrom').value,oldTo=$('edgeTo').value;const opts=state.nodes.map(n=>`<option value="${esc(n.id)}">${esc(n.title)}</option>`).join('');$('edgeFrom').innerHTML=opts||'<option value="">ノードがありません</option>';$('edgeTo').innerHTML=opts||'<option value="">ノードがありません</option>';if(node(oldFrom))$('edgeFrom').value=oldFrom;if(node(oldTo))$('edgeTo').value=oldTo;const kinds=[...new Set(state.nodes.map(n=>n.kind).filter(Boolean))].sort();const current=$('kindFilter').value;$('kindFilter').innerHTML='<option value="">すべての種類</option>'+kinds.map(k=>`<option>${esc(k)}</option>`).join('');if(kinds.includes(current))$('kindFilter').value=current;}
+function renderList(){const q=$('search').value.trim().toLowerCase(),k=$('kindFilter').value;const ns=state.nodes.filter(n=>(!k||n.kind===k)&&(!q||(n.title+' '+n.content+' '+(n.tags||[]).join(' ')).toLowerCase().includes(q))).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));$('nodeList').innerHTML=ns.length?ns.map(n=>`<button class="node-card ${selectedId===n.id?'selected':''}" data-node="${esc(n.id)}"><strong>${esc(n.title)}</strong><div class="meta">${n.kind?`<span class="pill">${esc(n.kind)}</span>`:'<span class="pill">未分類</span>'} ${relationsFor(n.id).length}件のつながり · ${new Date(n.updatedAt).toLocaleDateString('ja-JP')}</div></button>`).join(''):'<div class="empty">まだ記録がありません。左側から最初のノードを追加してみよう。</div>';document.querySelectorAll('[data-node]').forEach(b=>b.addEventListener('click',()=>{selectedId=b.dataset.node;renderList();setTab('detail');}));}
+function renderDetail(){const n=node(selectedId);if(!n){$('detailContent').className='empty';$('detailContent').textContent='一覧からノードを選ぶと詳細が表示されます。';return;}const rs=relationsFor(n.id);$('detailContent').className='';$('detailContent').innerHTML=`<div class="row wrap" style="justify-content:space-between"><div><div class="detail-title">${esc(n.title)}</div><div class="small muted">${n.kind?esc(n.kind):'未分類'} · 作成 ${new Date(n.createdAt).toLocaleString('ja-JP')}</div></div><div class="row wrap"><button id="showOnMap">マップで見る</button><button id="editNode">編集</button></div></div><p class="detail-body">${esc(n.content||'メモはありません。')}</p><div class="section"><h2>つながり（${rs.length}）</h2>${rs.length?rs.map(r=>{const other=node(otherEnd(r,n.id));return other?`<div class="connection"><div><strong>${esc(other.title)}</strong><div class="small muted">${esc(r.label)} · ${r.status==='proposed'?'未確認の提案':r.status==='rejected'?'見送り':'確認済み'}</div></div><div class="row wrap">${r.status==='proposed'?`<button data-confirm-edge="${esc(r.id)}">確認</button><button data-reject-edge="${esc(r.id)}">見送り</button>`:r.status==='rejected'?`<button data-reconsider-edge="${esc(r.id)}">再検討</button>`:''}<button data-open="${esc(other.id)}">詳細</button><button data-map="${esc(other.id)}">マップ</button><button class="danger" data-del-edge="${esc(r.id)}">解除</button></div></div>`:''}).join(''):'<p class="muted small">まだつながりはありません。左のフォームから追加できます。</p>'}</div><div class="section"><div class="small muted">ID: ${esc(n.id)} · 出所: ${esc(n.provenance||'user')}</div><div class="row wrap" style="margin-top:10px"><button class="danger" id="deleteNode">ノードを削除</button></div></div>`;
+$('showOnMap').onclick=()=>openMapAt(n.id);$('editNode').onclick=()=>editNode(n);$('deleteNode').onclick=()=>deleteNode(n);document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{selectedId=b.dataset.open;renderList();renderDetail();});document.querySelectorAll('[data-map]').forEach(b=>b.onclick=()=>openMapAt(b.dataset.map));document.querySelectorAll('[data-confirm-edge]').forEach(b=>b.onclick=()=>{const r=state.relationships.find(x=>x.id===b.dataset.confirmEdge);if(r){r.status='confirmed';r.reviewedAt=new Date().toISOString();save();}});document.querySelectorAll('[data-reject-edge]').forEach(b=>b.onclick=()=>{const r=state.relationships.find(x=>x.id===b.dataset.rejectEdge);if(r){r.status='rejected';r.reviewedAt=new Date().toISOString();save();}});document.querySelectorAll('[data-reconsider-edge]').forEach(b=>b.onclick=()=>{const r=state.relationships.find(x=>x.id===b.dataset.reconsiderEdge);if(r){r.status='proposed';delete r.reviewedAt;save();}});document.querySelectorAll('[data-del-edge]').forEach(b=>b.onclick=()=>{if(confirm('このつながりを解除しますか？ノード自体は削除されません。')){state.relationships=state.relationships.filter(r=>r.id!==b.dataset.delEdge);save();}});}
+function openMapAt(id){if(!node(id))return;selectedId=id;graphMode='focus';focusTrail=[id];setTab('graph');renderList();}
+function editNode(n){const title=prompt('タイトル',n.title);if(title===null)return;if(!title.trim()){alert('タイトルは空にできません');return;}const content=prompt('メモ',n.content||'');if(content===null)return;const kind=prompt('種類（空欄可）',n.kind||'');if(kind===null)return;n.title=title.trim().slice(0,160);n.content=content.slice(0,12000);n.kind=kind.trim().slice(0,40);n.updatedAt=new Date().toISOString();save();}
+function deleteNode(n){if(!confirm(`「${n.title}」と、このノードにつながる関係を削除しますか？`))return;state.nodes=state.nodes.filter(x=>x.id!==n.id);state.relationships=state.relationships.filter(r=>r.from!==n.id&&r.to!==n.id);selectedId=null;focusTrail=focusTrail.filter(id=>id!==n.id);save();}
+$('nodeForm').addEventListener('submit',e=>{e.preventDefault();const title=$('nodeTitle').value.trim();if(!title)return;const now=new Date().toISOString();const n={id:uid(),title,content:$('nodeContent').value.trim(),kind:$('nodeKind').value,createdAt:now,updatedAt:now,provenance:'user',recognition:'confirmed-by-person'};state.nodes.push(n);selectedId=n.id;$('nodeForm').reset();save();setTab('detail');});
+$('edgeForm').addEventListener('submit',e=>{e.preventDefault();const from=$('edgeFrom').value,to=$('edgeTo').value;if(!from||!to){alert('ノードを2つ記録してください');return;}if(from===to){alert('同じノード同士は接続できません');return;}if(state.relationships.some(r=>r.from===from&&r.to===to&&r.label===$('edgeType').value)){alert('同じつながりがすでにあります');return;}state.relationships.push({id:uid(),from,to,label:$('edgeType').value,status:'confirmed',provenance:'user',createdAt:new Date().toISOString()});save();selectedId=from;setTab('detail');});
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));$('navToggle').onclick=()=>{const open=document.body.classList.toggle('nav-open');$('navToggle').setAttribute('aria-expanded',String(open));$('navToggle').textContent=open?'✕ 閉じる':'☰ 記録';};$('search').addEventListener('input',renderList);$('kindFilter').addEventListener('change',renderList);
+function setGraphMode(mode){graphMode=mode;if(mode==='whole')focusTrail=[];else if(selectedId){focusTrail=[selectedId];}else if(state.nodes[0]){selectedId=state.nodes[0].id;focusTrail=[selectedId];}drawGraph();}
+$('wholeGraph').onclick=()=>setGraphMode('whole');$('focusGraph').onclick=()=>setGraphMode('focus');$('graphSearch').addEventListener('input',drawGraph);$('clearGraphSearch').onclick=()=>{$('graphSearch').value='';drawGraph();};
+function focusOn(id){if(!node(id))return;selectedId=id;if(!focusTrail.length||focusTrail[focusTrail.length-1]!==id)focusTrail.push(id);graphMode='focus';drawGraph();renderList();}
+let graphConnectFrom=null;
+function updateGraphConnectUI(){
+  const from=node(graphConnectFrom);
+  const status=$('graphConnectStatus');
+  if(!from){
+    status.textContent='まず接続元のノードを選んでください。';
+  }else{
+    status.textContent=`接続元：「${from.title}」を選択中。次に接続先のノードをタップしてください。`;
+  }
+  $('graphConnectCancel').disabled=!from;
+}
+function beginGraphConnection(id){
+  if(!node(id))return;
+  graphConnectFrom=id;
+  selectedId=id;
+  updateGraphConnectUI();
+  drawGraph();
+  renderList();
+}
+function completeGraphConnection(toId){
+  const fromId=graphConnectFrom;
+  const from=node(fromId),to=node(toId);
+  if(!from||!to){graphConnectFrom=null;updateGraphConnectUI();return;}
+  if(fromId===toId){alert('同じノード同士は接続できません。別のノードを選んでください。');return;}
+  const label=$('graphConnectType').value;
+  if(state.relationships.some(r=>r.from===fromId&&r.to===toId&&r.label===label)){
+    alert('同じ向き・同じ種類のつながりがすでにあります。');
+    graphConnectFrom=null;updateGraphConnectUI();drawGraph();return;
+  }
+  state.relationships.push({
+    id:uid(),from:fromId,to:toId,label,status:'confirmed',
+    provenance:'user',createdAt:new Date().toISOString()
+  });
+  graphConnectFrom=null;
+  selectedId=fromId;
+  save();
+  updateGraphConnectUI();
+  setTab('graph');
+}
+$('graphConnectCancel').onclick=()=>{
+  graphConnectFrom=null;updateGraphConnectUI();drawGraph();
+};
+
+function bindMapGestures(area){
+ const svgEl=area.querySelector('#mapSvg');if(!svgEl)return;
+ const pointers=new Map();let lastDist=0,lastMid=null,moved=false;
+ const toMap=e=>{const r=svgEl.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*MAP_W,y:(e.clientY-r.top)/r.height*MAP_H};};
+ svgEl.addEventListener('pointerdown',e=>{pointers.set(e.pointerId,toMap(e));moved=false;svgEl.setPointerCapture(e.pointerId);});
+ svgEl.addEventListener('pointermove',e=>{
+   if(!pointers.has(e.pointerId))return;
+   const prev=pointers.get(e.pointerId),cur=toMap(e);pointers.set(e.pointerId,cur);
+   if(pointers.size===1){const dx=cur.x-prev.x,dy=cur.y-prev.y;if(Math.abs(dx)+Math.abs(dy)>2)moved=true;if(moved){mapView.x+=dx;mapView.y+=dy;applyMapView();}}
+   else if(pointers.size===2){const pts=[...pointers.values()];const d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);const mid={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};if(lastDist>0&&d>0){zoomMapAt(d/lastDist,mid.x,mid.y);moved=true;}lastDist=d;lastMid=mid;}
+ });
+ const end=e=>{pointers.delete(e.pointerId);if(pointers.size<2)lastDist=0;if(moved){const block=ev=>{ev.stopPropagation();ev.preventDefault();svgEl.removeEventListener('click',block,true);};svgEl.addEventListener('click',block,true);setTimeout(()=>svgEl.removeEventListener('click',block,true),50);} };
+ svgEl.addEventListener('pointerup',end);svgEl.addEventListener('pointercancel',end);
+ svgEl.addEventListener('wheel',e=>{e.preventDefault();const p=toMap(e);zoomMapAt(e.deltaY<0?1.12:.89,p.x,p.y);},{passive:false});
+}
+function drawGraph(){const area=$('graphArea');if(graphConnectFrom&&!node(graphConnectFrom))graphConnectFrom=null;updateGraphConnectUI();const chosen=node(selectedId);if(!state.nodes.length){area.innerHTML='<div class="empty" style="margin:18px">ノードを記録すると、ここにマップが表示されます。</div>';return;}const _r=area.getBoundingClientRect();const W=Math.round(Math.max(300,_r.width||900)),H=Math.round(Math.max(320,_r.height||450));MAP_W=W;MAP_H=H;const cx=W/2,cy=H/2;const q=$('graphSearch').value.trim().toLowerCase();let visible=[],focus=chosen||state.nodes[0];if(graphMode==='focus'){const ids=new Set([focus.id]);relationsFor(focus.id).filter(r=>r.status!=='rejected').forEach(r=>ids.add(otherEnd(r,focus.id)));visible=[...ids].map(node).filter(Boolean);}else{visible=state.nodes.slice().sort((a,b)=>a.title.localeCompare(b.title,'ja')).slice(0,100);}if(q)visible=visible.filter(n=>(n.title+' '+n.content+' '+(n.kind||'')).toLowerCase().includes(q));
+const pos=new Map();if(graphMode==='focus'){const centerVisible=visible.some(n=>n.id===focus.id);if(centerVisible)pos.set(focus.id,{x:cx,y:cy});const others=visible.filter(n=>n.id!==focus.id);others.forEach((n,i)=>{const a=2*Math.PI*i/Math.max(1,others.length)-Math.PI/2;const rad=Math.min(W,H)/2-(others.length>14?70:95);pos.set(n.id,{x:cx+Math.cos(a)*rad,y:cy+Math.sin(a)*rad*Math.min(1.25,Math.max(1,H/Math.max(1,W)*.85))});});}else{const split=visible.length>12?Math.ceil(visible.length/2):visible.length;visible.forEach((n,i)=>{const ring=visible.length>12&&i>=split?1:0;const index=ring?i-split:i;const count=ring?visible.length-split:split;const radius=ring?Math.min(W,H)/2-150:Math.min(W,H)/2-62;const a=2*Math.PI*index/Math.max(1,count)-Math.PI/2+(ring?Math.PI/count:0);pos.set(n.id,{x:cx+Math.cos(a)*radius,y:cy+Math.sin(a)*radius*Math.min(1.25,Math.max(1,H/Math.max(1,W)*.85))});});}
+const edges=state.relationships.filter(r=>pos.has(r.from)&&pos.has(r.to));let svg=`<svg id="mapSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="ノードとつながりのマップ"><g id="mapViewport" transform="translate(${mapView.x} ${mapView.y}) scale(${mapView.k})">`;edges.forEach(r=>{const a=pos.get(r.from),b=pos.get(r.to);svg+=`<line class="edge ${esc(r.status||'confirmed')}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`;});visible.forEach(n=>{const p=pos.get(n.id),is=n.id===focus.id,label=n.title.length>10?n.title.slice(0,9)+'…':n.title;svg+=`<g class="gnode ${is?'focus':''}" data-graph-node="${esc(n.id)}"><circle class="hit" cx="${p.x}" cy="${p.y}" r="${is?58:52}"/><circle cx="${p.x}" cy="${p.y}" r="${is?46:36}"/><text x="${p.x}" y="${p.y+5}">${esc(label)}</text></g>`;});svg+='</g></svg><div class="map-tools"><button type="button" id="mapZoomIn" aria-label="拡大">＋</button><button type="button" id="mapZoomOut" aria-label="縮小">−</button><button type="button" id="mapFit" class="fit">全体</button></div>';area.innerHTML=svg;bindMapGestures(area);$('mapZoomIn').onclick=()=>zoomMapAt(1.25,MAP_W/2,MAP_H/2);$('mapZoomOut').onclick=()=>zoomMapAt(.8,MAP_W/2,MAP_H/2);$('mapFit').onclick=fitMap;area.querySelectorAll('[data-graph-node]').forEach(g=>g.addEventListener('click',()=>{
+     const id=g.dataset.graphNode;
+     if(graphConnectFrom){
+       completeGraphConnection(id);
+       return;
+     }
+     if(graphMode==='focus')focusOn(id);
+     else{selectedId=id;drawGraph();renderList();}
+   }));
+$('graphPath').innerHTML=graphMode==='whole'?'<span>マップの現在地：全体</span>':`<span>フォーカス：</span>${focusTrail.slice(-5).map((id,i)=>{const n=node(id);return n?`<button data-trail="${esc(id)}">${esc(n.title.length>18?n.title.slice(0,17)+'…':n.title)}</button>`:''}).join('<span>›</span>')}<button id="backToWhole" class="ghost">全体へ戻る</button>`;const back=$('backToWhole');if(back)back.onclick=()=>setGraphMode('whole');document.querySelectorAll('[data-trail]').forEach(b=>b.onclick=()=>{const id=b.dataset.trail;focusTrail=focusTrail.slice(0,focusTrail.indexOf(id)+1);selectedId=id;drawGraph();});
+$('graphSummary').textContent=`表示中 ${visible.length} / ${graphMode==='whole'?Math.min(state.nodes.length,100):'関連ノード'} ノード · 表示中の関係 ${edges.length}件${graphMode==='whole'&&state.nodes.length>100?'（全体マップは先頭100件を表示）':''}${q?' · 検索で絞り込み中':''}`;
+if(chosen){$('graphSelection').innerHTML=`<div><strong>${esc(chosen.title)}</strong><div class="small muted">${relationsFor(chosen.id).length}件のつながり · ${chosen.kind?esc(chosen.kind):'未分類'}</div></div><div class="row wrap"><button id="startGraphConnect">接続元にする</button><button id="centerOnSelected" class="primary">この項目にフォーカス</button><button id="openGraphDetail">詳細を開く</button></div>`;$('startGraphConnect').onclick=()=>beginGraphConnection(chosen.id);$('centerOnSelected').onclick=()=>{if(graphMode!=='focus'||focusTrail[focusTrail.length-1]!==chosen.id){focusTrail.push(chosen.id);}graphMode='focus';drawGraph();};$('openGraphDetail').onclick=()=>setTab('detail');}else{$('graphSelection').innerHTML='<span class="small muted">マップ上のノードを選択すると、ここに表示されます。</span>';}}
+$('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='life-engine-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(url);};
+$('fileImport').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;if(file.size>5*1024*1024){alert('ファイルは5MB以下にしてください');e.target.value='';return;}try{const data=JSON.parse(await file.text());let incomingNodes=[],incomingRels=[];if(data&&data.schemaVersion==='0.3.0'&&Array.isArray(data.nodes)&&Array.isArray(data.relationships)){incomingNodes=data.nodes;incomingRels=data.relationships;}else if(data&&data.format==='life-engine-agent-context'&&Array.isArray(data.records)){incomingNodes=data.records.map(legacyNode);}else if(Array.isArray(data)){incomingNodes=data.map(legacyNode);}else if(data&&(Array.isArray(data.records)||Array.isArray(data.items)||Array.isArray(data.nodes))){incomingNodes=(data.nodes||data.records||data.items).map(legacyNode);incomingRels=Array.isArray(data.relationships)?data.relationships:[];}else throw Error('対応していないJSON形式です');if(incomingNodes.length>1000||incomingRels.length>3000)throw Error('件数上限を超えています');const clean=incomingNodes.map(legacyNode).filter(n=>n.title);const existing=new Set(state.nodes.map(n=>n.id));const add=clean.filter(n=>!existing.has(n.id));const validIds=new Set([...state.nodes.map(n=>n.id),...add.map(n=>n.id)]);const cleanR=incomingRels.filter(r=>r&&r.id&&validIds.has(r.from)&&validIds.has(r.to)&&r.from!==r.to&&!state.relationships.some(x=>x.id===r.id));if(!confirm(`${clean.length}件を確認しました。新規追加 ${add.length}件、既存IDの重複 ${clean.length-add.length}件はスキップします。関係 ${cleanR.length}件を追加します。現在のデータは置き換えず、追加のみ行います。続けますか？`))return;state.nodes.push(...add);state.relationships.push(...cleanR);save();alert('取り込みました。既存データは置き換えていません。');}catch(err){alert('取り込めませんでした：'+err.message);}finally{e.target.value='';}});
+function legacyNode(x){if(!x||typeof x!=='object')return {id:uid(),title:''};const title=String(x.title??x.name??x.text??x.content??'').slice(0,160);return {id:String(x.id||uid()),title,content:String(x.content??x.notes??x.description??'').slice(0,12000),kind:String(x.kind??x.type??'').slice(0,40),createdAt:x.createdAt||x.created_at||new Date().toISOString(),updatedAt:x.updatedAt||x.updated_at||new Date().toISOString(),provenance:x.provenance||x.source||'imported',recognition:'confirmed-by-person'};}
+load();render();
+})();
+</script></body></html>
