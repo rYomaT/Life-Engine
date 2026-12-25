@@ -1,6 +1,6 @@
 <!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>Map View v2 Slice 1</title>
-<style>body{font-family:sans-serif;margin:16px;background:#0f172a;color:#e2e8f0}button{padding:10px 14px;border-radius:10px}input{padding:10px;width:100%;box-sizing:border-box}.node{padding:8px;border:1px solid #334155;border-radius:8px;margin:4px}.sel{border-color:#38bdf8}</style>
+<style>body{font-family:sans-serif;margin:16px;background:#0f172a;color:#e2e8f0}button{padding:10px 14px;border-radius:10px}input{padding:10px;width:100%;box-sizing:border-box}.node{padding:8px;border:1px solid #334155;border-radius:8px;margin:4px}.sel{border-color:#38bdf8}.parent-selected{background:#0c4a6e;color:#e0f2fe;border:2px solid #38bdf8;font-weight:700}</style>
 <h1>Map View v2 Slice 1</h1>
 <button id=add>Add node</button> <button id=undo>Undo</button> <button id=redo>Redo</button>
 <div id=map></div>
@@ -17,11 +17,11 @@ window.__failNextSave=()=>failNext=true;
 const $=id=>document.getElementById(id);
 function descendants(id){let s=new Set(),q=[id];while(q.length){let c=q.pop();graph.nodes.filter(n=>n.parentId===c).forEach(n=>{if(!s.has(n.id)){s.add(n.id);q.push(n.id)}})}return s}
 function eligible(){let ex=draft?.editingId?descendants(draft.editingId):new Set();if(draft?.editingId)ex.add(draft.editingId);return graph.nodes.filter(n=>!ex.has(n.id))}
-function render(){ $('map').innerHTML=graph.nodes.map(n=>`<div class="node ${n.id===selected?'sel':''}" data-id="${n.id}">${n.title} ${n.parentId?'(parent '+n.parentId+')':'(root)'}</div>`).join('')||'No nodes';
+function render(){ $('map').innerHTML=graph.nodes.map(n=>{let p=graph.nodes.find(x=>x.id===n.parentId);return `<div class="node ${n.id===selected?'sel':''}" data-id="${n.id}">${n.title} ${n.parentId?'(parent '+(p?.title||'Unknown parent')+')':'(root)'}</div>`}).join('')||'No nodes';
  document.querySelectorAll('.node').forEach(e=>e.onclick=()=>{selected=e.dataset.id;render()});
  if(draft){$('panel').hidden=false;$('title').value=draft.title;let el=eligible(),q=$('search').value.toLowerCase(),m=el.filter(n=>n.title.toLowerCase().includes(q));
-  $('cands').innerHTML= el.length===0?'No eligible parent nodes':m.length===0?'No matching parent nodes':m.map(n=>`<button data-p="${n.id}">${n.title}</button>`).join('')+'<button data-p="">Not set / Create as root</button>';
-  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>draft.parentId=b.dataset.p||null);
+  $('cands').innerHTML= el.length===0?'No eligible parent nodes':m.length===0?'No matching parent nodes':m.map(n=>`<button class="${n.id===draft.parentId?'parent-selected':''}" data-p="${n.id}">${n.title}</button>`).join('')+`<button class="${draft.parentId===null?'parent-selected':''}" data-p="">Not set / Create as root</button>`;
+  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{draft.parentId=b.dataset.p||null;render()});
  } else $('panel').hidden=true;
 }
 $('add').onclick=()=>{draft=draft||{title:'',parentId:null};render()};
