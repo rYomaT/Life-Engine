@@ -12,13 +12,13 @@
 <script>
 const KEY='life-engine-graph-v1-slice1';
 let graph=JSON.parse(localStorage.getItem(KEY)||'{"nodes":[]}');
-let selected=null,draft=null,undoStack=[],redoStack=[],failNext=false;
+let selected=null,draft=null,pickerNodeId=null,undoStack=[],redoStack=[],failNext=false;
 window.__failNextSave=()=>failNext=true;
 const $=id=>document.getElementById(id);
 function descendants(id){let s=new Set(),q=[id];while(q.length){let c=q.pop();graph.nodes.filter(n=>n.parentId===c).forEach(n=>{if(!s.has(n.id)){s.add(n.id);q.push(n.id)}})}return s}
 function eligible(){let ex=draft?.editingId?descendants(draft.editingId):new Set();if(draft?.editingId)ex.add(draft.editingId);return graph.nodes.filter(n=>!ex.has(n.id))}
 function render(){ $('map').innerHTML=graph.nodes.map(n=>{let p=graph.nodes.find(x=>x.id===n.parentId);return `<div class="node ${n.id===selected?'sel':''}" data-id="${n.id}" style="margin-left:${depth(n)*24}px">${n.title} ${n.parentId?'(parent '+(p?.title||'Unknown parent')+')':'(root)'}</div>`}).join('')||'No nodes';
- document.querySelectorAll('.node').forEach(e=>e.onclick=()=>{selected=e.dataset.id;render()});
+ document.querySelectorAll('.node').forEach(e=>e.onclick=()=>{selected=e.dataset.id;if(pickerNodeId&&pickerNodeId!==selected){pickerNodeId=null;$('picker').innerHTML=''}render()});let sn=graph.nodes.find(n=>n.id===selected);if(sn){let sib=siblings(sn.parentId),i=sib.findIndex(n=>n.id===selected);$('moveUp').disabled=i<=0;$('moveDown').disabled=i>=sib.length-1}
  if(draft){$('panel').hidden=false;$('title').value=draft.title;let el=eligible(),q=$('search').value.toLowerCase(),m=el.filter(n=>n.title.toLowerCase().includes(q));
   $('cands').innerHTML= el.length===0?'No eligible parent nodes':m.length===0?'No matching parent nodes':m.map(n=>`<button class="${n.id===draft.parentId?'parent-selected':''}" data-p="${n.id}">${n.title}</button>`).join('')+`<button class="${draft.parentId===null?'parent-selected':''}" data-p="">Not set / Create as root</button>`;
   document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{draft.parentId=b.dataset.p||null;render()});
@@ -45,12 +45,12 @@ function normalize(g,pid){siblings(pid,g).forEach((n,i)=>n.order=i)}
 function commit(next){let before=JSON.stringify(graph),prevSel=selected;try{if(failNext){failNext=false;throw Error()}localStorage.setItem(KEY,JSON.stringify(next))}catch(e){$('msg').textContent='保存できませんでした。変更は反映されていません。';return false}undoStack.push({before,after:JSON.stringify(next),prevSel,nextSel:selected});redoStack=[];graph=next;render();return true}
 function move(dir){if(!selected)return;let n=graph.nodes.find(x=>x.id===selected),sib=siblings(n.parentId),i=sib.findIndex(x=>x.id===selected),j=i+dir;if(j<0||j>=sib.length)return;let next=JSON.parse(JSON.stringify(graph)),ns=siblings(n.parentId,next),a=ns[i],b=ns[j];[a.order,b.order]=[b.order,a.order];normalize(next,n.parentId);commit(next)}
 $('moveUp').onclick=()=>move(-1);$('moveDown').onclick=()=>move(1);
-$('changeParent').onclick=()=>{if(!selected)return;let cur=graph.nodes.find(n=>n.id===selected),ex=descendants(selected);ex.add(selected);let cand=graph.nodes.filter(n=>!ex.has(n.id)&&n.id!==cur.parentId);
+$('changeParent').onclick=()=>{if(!selected)return;pickerNodeId=selected;let cur=graph.nodes.find(n=>n.id===selected),ex=descendants(selected);ex.add(selected);let cand=graph.nodes.filter(n=>!ex.has(n.id)&&n.id!==cur.parentId);
 $('picker').innerHTML=`<div>Current: ${cur.parentId?graph.nodes.find(n=>n.id===cur.parentId)?.title:'Root'}</div><input id=psearch placeholder="Search parent"><div id=plist></div><button id=pcancel>Cancel</button>`;
 let draw=()=>{let q=$('psearch').value.toLowerCase(),m=cand.filter(n=>n.title.toLowerCase().includes(q));
 $('plist').innerHTML=(cand.length===0?'No eligible parent nodes':m.length===0?'No matching candidates':m.map(n=>`<button data-dest="${n.id}">${'&nbsp;'.repeat(depth(n)*2)}${n.title}</button>`).join(''))+(cur.parentId?'<button data-dest="">No parent (move to root)</button>':'');
-document.querySelectorAll('[data-dest]').forEach(b=>b.onclick=()=>{let dest=b.dataset.dest||null,next=JSON.parse(JSON.stringify(graph)),node=next.nodes.find(n=>n.id===selected),old=node.parentId;node.parentId=dest;node.order=9999;normalize(next,old);normalize(next,dest);if(commit(next))$('picker').innerHTML=''})};
-$('psearch').oninput=draw;$('pcancel').onclick=()=>$('picker').innerHTML='';draw()};
+document.querySelectorAll('[data-dest]').forEach(b=>b.onclick=()=>{if(pickerNodeId!==selected){pickerNodeId=null;$('picker').innerHTML='';return}let dest=b.dataset.dest||null,next=JSON.parse(JSON.stringify(graph)),node=next.nodes.find(n=>n.id===selected),old=node.parentId;node.parentId=dest;node.order=9999;normalize(next,old);normalize(next,dest);if(commit(next))$('picker').innerHTML=''})};
+$('psearch').oninput=draw;$('pcancel').onclick=()=>{pickerNodeId=null;$('picker').innerHTML=''};draw()};
 function depth(n){let d=0,p=n;while(p.parentId){p=graph.nodes.find(x=>x.id===p.parentId);if(!p)break;d++}return d}
 render();
 </script>
